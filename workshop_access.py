@@ -335,6 +335,19 @@ LOGIN_HTML = LOGIN_HTML.replace(
 
 
 def install_workshop_access(app):
+    # AWM 2026-12-15: reversible pause of legacy desktop transport.
+    # Preserve the website, interactive intake, login and local Zuzia service.
+    @app.before_request
+    def pause_legacy_workshop_transport():
+        if request.host.split(":")[0].lower() != "awm-warsztat.onrender.com" and os.getenv("AWM_WORKSHOP_HOME") != "1":
+            return None
+        if os.getenv("AWM_LEGACY_SYNC", "0") == "1":
+            return None
+        path = request.path.rstrip("/")
+        if path.startswith("/api/admin/workshop/"):
+            return jsonify(ok=False, error="Legacy workshop transport suspended", suspended=True), 503
+        return None
+
     original_home=app.view_functions["home"]
     original_login=app.view_functions["login"]
     original_workshop=app.view_functions["awm_workshop_landing"]
@@ -429,6 +442,7 @@ header.awm-workshop-header .topbuttons{background:linear-gradient(90deg,transpar
 </script>
 """
         page=g["WORKSHOP_PAGE"].replace('href="/">← PRZEJDŹ DO PRZEGLĄDÓW', 'href="https://awm-portal-1.onrender.com/">← PRZEJDŹ DO PRZEGLĄDÓW').replace("</body>",RODO_NOTICE+extra_header+'<script src="/static/workshop_live.js?v=r51-single-vehicle-card"></script><script src="/static/workshop_access.js?v=2"></script><script src="/static/r238_requests.js?v=2"></script></body>')
+        page=page.replace('<div class="topbuttons">', '<div class="topbuttons"><a href="https://desktop-cso8urj.tail30f2f9.ts.net:8772/" target="_blank" rel="noopener noreferrer" title="Dostęp przez Tailscale" style="background:#087d53;color:#fff;font-weight:700">PROTOKÓŁ MOBILNY</a>', 1)
         return Response(page,mimetype="text/html",headers={"Cache-Control":"no-store"})
     @app.get("/warsztat/rodo")
     def workshop_rodo():
